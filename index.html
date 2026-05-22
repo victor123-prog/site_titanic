@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Titanic — Prédiction de Survie</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Cormorant+Garamond:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #e8c97a;
+    --cream: #f5efe0;
+    --dark: #0a0c14;
+    --navy: #0d1b2a;
+    --fog: rgba(245, 239, 224, 0.08);
+  }
+
+  html, body {
+    height: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    font-family: 'Cormorant Garamond', serif;
+    background: var(--dark);
+    color: var(--cream);
+    min-height: 100vh;
+  }
+
+  /* Background */
+  .bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    background-image: url('téléchargement.jpeg');
+    background-size: cover;
+    background-position: center 30%;
+    background-repeat: no-repeat;
+    filter: brightness(0.35) saturate(0.7);
+  }
+
+  .bg-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      to bottom,
+      rgba(10, 12, 20, 0.2) 0%,
+      rgba(10, 12, 20, 0.1) 30%,
+      rgba(10, 12, 20, 0.6) 70%,
+      rgba(10, 12, 20, 0.95) 100%
+    );
+  }
+
+  /* Particles (stars/bubbles) */
+  .particles {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .particle {
+    position: absolute;
+    width: 2px;
+    height: 2px;
+    background: var(--gold);
+    border-radius: 50%;
+    opacity: 0;
+    animation: float-up var(--dur, 8s) var(--delay, 0s) infinite ease-in;
+  }
+
+  @keyframes float-up {
+    0%   { transform: translateY(100vh) translateX(0); opacity: 0; }
+    10%  { opacity: 0.6; }
+    90%  { opacity: 0.3; }
+    100% { transform: translateY(-20px) translateX(var(--drift, 20px)); opacity: 0; }
+  }
+
+  /* Main layout */
+  .wrapper {
+    position: relative;
+    z-index: 10;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 48px;
+    animation: fade-in 1.4s ease both;
+  }
+
+  .header .year {
+    font-size: 11px;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 12px;
+    opacity: 0.9;
+  }
+
+  .header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(42px, 8vw, 82px);
+    font-weight: 400;
+    line-height: 1;
+    letter-spacing: -1px;
+    color: var(--cream);
+    text-shadow: 0 0 60px rgba(201, 168, 76, 0.3);
+  }
+
+  .header h1 em {
+    font-style: italic;
+    color: var(--gold-light);
+  }
+
+  .header .divider {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    justify-content: center;
+    margin: 20px 0;
+  }
+
+  .header .divider::before,
+  .header .divider::after {
+    content: '';
+    height: 1px;
+    width: 80px;
+    background: linear-gradient(to right, transparent, var(--gold));
+  }
+
+  .header .divider::after {
+    background: linear-gradient(to left, transparent, var(--gold));
+  }
+
+  .header .divider span {
+    color: var(--gold);
+    font-size: 18px;
+  }
+
+  .header .subtitle {
+    font-size: 15px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: rgba(245, 239, 224, 0.5);
+    font-weight: 300;
+  }
+
+  /* Card */
+  .card {
+    width: 100%;
+    max-width: 540px;
+    background: rgba(10, 12, 20, 0.75);
+    border: 1px solid rgba(201, 168, 76, 0.25);
+    border-radius: 2px;
+    padding: 48px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    animation: fade-in 1.6s 0.3s ease both;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(to right, transparent, var(--gold), transparent);
+  }
+
+  .card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(to right, transparent, rgba(201, 168, 76, 0.4), transparent);
+  }
+
+  /* Corner ornaments */
+  .corner {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    border-color: rgba(201, 168, 76, 0.5);
+    border-style: solid;
+  }
+  .corner.tl { top: 8px; left: 8px; border-width: 1px 0 0 1px; }
+  .corner.tr { top: 8px; right: 8px; border-width: 1px 1px 0 0; }
+  .corner.bl { bottom: 8px; left: 8px; border-width: 0 0 1px 1px; }
+  .corner.br { bottom: 8px; right: 8px; border-width: 0 1px 1px 0; }
+
+  /* Form fields */
+  .field {
+    margin-bottom: 28px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 10px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--gold);
+    margin-bottom: 10px;
+    font-weight: 500;
+  }
+
+  .field input,
+  .field select {
+    width: 100%;
+    background: rgba(245, 239, 224, 0.04);
+    border: 1px solid rgba(201, 168, 76, 0.2);
+    border-radius: 1px;
+    padding: 14px 18px;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 17px;
+    color: var(--cream);
+    outline: none;
+    transition: border-color 0.3s, background 0.3s;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+
+  .field input::placeholder { color: rgba(245, 239, 224, 0.25); }
+
+  .field input:focus,
+  .field select:focus {
+    border-color: rgba(201, 168, 76, 0.7);
+    background: rgba(201, 168, 76, 0.05);
+  }
+
+  .field select option {
+    background: #0d1b2a;
+    color: var(--cream);
+  }
+
+  /* Select arrow */
+  .select-wrap { position: relative; }
+  .select-wrap::after {
+    content: '▾';
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--gold);
+    pointer-events: none;
+    font-size: 14px;
+  }
+
+  /* Class selector */
+  .class-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+  }
+
+  .class-btn {
+    background: rgba(245, 239, 224, 0.04);
+    border: 1px solid rgba(201, 168, 76, 0.2);
+    border-radius: 1px;
+    padding: 14px 10px;
+    color: rgba(245, 239, 224, 0.5);
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: center;
+  }
+
+  .class-btn:hover {
+    border-color: rgba(201, 168, 76, 0.5);
+    color: var(--cream);
+  }
+
+  .class-btn.active {
+    background: rgba(201, 168, 76, 0.15);
+    border-color: var(--gold);
+    color: var(--gold-light);
+  }
+
+  .class-btn .roman {
+    display: block;
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 400;
+    margin-bottom: 2px;
+  }
+
+  .class-btn .label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+
+  /* Sex toggle */
+  .sex-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .sex-btn {
+    background: rgba(245, 239, 224, 0.04);
+    border: 1px solid rgba(201, 168, 76, 0.2);
+    border-radius: 1px;
+    padding: 14px;
+    color: rgba(245, 239, 224, 0.5);
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-align: center;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .sex-btn:hover {
+    border-color: rgba(201, 168, 76, 0.5);
+    color: var(--cream);
+  }
+
+  .sex-btn.active {
+    background: rgba(201, 168, 76, 0.15);
+    border-color: var(--gold);
+    color: var(--gold-light);
+  }
+
+  /* Submit button */
+  .btn-predict {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--gold);
+    border-radius: 1px;
+    padding: 18px;
+    font-family: 'Playfair Display', serif;
+    font-size: 15px;
+    font-style: italic;
+    letter-spacing: 3px;
+    color: var(--gold-light);
+    cursor: pointer;
+    transition: all 0.4s;
+    margin-top: 8px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-predict::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--gold);
+    transform: translateX(-101%);
+    transition: transform 0.4s ease;
+    z-index: -1;
+  }
+
+  .btn-predict:hover::before { transform: translateX(0); }
+  .btn-predict:hover { color: var(--dark); }
+
+  /* Result */
+  .result {
+    margin-top: 32px;
+    padding: 28px;
+    border: 1px solid transparent;
+    border-radius: 1px;
+    text-align: center;
+    display: none;
+    animation: fade-in 0.8s ease both;
+  }
+
+  .result.survived {
+    border-color: rgba(201, 168, 76, 0.4);
+    background: rgba(201, 168, 76, 0.07);
+  }
+
+  .result.perished {
+    border-color: rgba(100, 130, 180, 0.4);
+    background: rgba(20, 40, 80, 0.3);
+  }
+
+  .result .icon {
+    font-size: 36px;
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .result .verdict {
+    font-family: 'Playfair Display', serif;
+    font-size: 26px;
+    font-style: italic;
+    margin-bottom: 8px;
+  }
+
+  .result.survived .verdict { color: var(--gold-light); }
+  .result.perished .verdict { color: #8aaed4; }
+
+  .result .detail {
+    font-size: 13px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0.5;
+  }
+
+  /* Music player */
+  .music-bar {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(10, 12, 20, 0.85);
+    border: 1px solid rgba(201, 168, 76, 0.3);
+    border-radius: 2px;
+    padding: 12px 18px;
+    backdrop-filter: blur(10px);
+    cursor: pointer;
+    transition: border-color 0.3s;
+  }
+
+  .music-bar:hover { border-color: rgba(201, 168, 76, 0.7); }
+
+  .music-icon {
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--gold);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--gold);
+    font-size: 11px;
+    flex-shrink: 0;
+    transition: background 0.3s;
+  }
+
+  .music-bar:hover .music-icon { background: rgba(201, 168, 76, 0.15); }
+
+  .music-info { line-height: 1.3; }
+  .music-title { font-size: 12px; color: var(--gold-light); letter-spacing: 1px; }
+  .music-sub { font-size: 10px; color: rgba(245, 239, 224, 0.35); letter-spacing: 1px; }
+
+  /* Equalizer bars */
+  .eq {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 16px;
+  }
+
+  .eq span {
+    width: 3px;
+    background: var(--gold);
+    border-radius: 1px;
+    opacity: 0.7;
+    animation: eq-bar var(--s, 0.8s) var(--d, 0s) ease-in-out infinite alternate;
+  }
+
+  .eq span:nth-child(1) { --s: 0.7s; --d: 0s;    height: 8px; }
+  .eq span:nth-child(2) { --s: 0.9s; --d: 0.15s; height: 14px; }
+  .eq span:nth-child(3) { --s: 0.6s; --d: 0.3s;  height: 10px; }
+  .eq span:nth-child(4) { --s: 1.0s; --d: 0.1s;  height: 16px; }
+
+  @keyframes eq-bar {
+    from { transform: scaleY(0.2); }
+    to   { transform: scaleY(1); }
+  }
+
+  .eq.paused span { animation-play-state: paused; }
+
+  /* Animations */
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Footer */
+  .footer {
+    margin-top: 40px;
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: rgba(245, 239, 224, 0.2);
+    animation: fade-in 2s 0.6s ease both;
+  }
+
+  /* Loading pulse */
+  @keyframes pulse-gold {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(201, 168, 76, 0.4); }
+    50%       { box-shadow: 0 0 0 8px rgba(201, 168, 76, 0); }
+  }
+
+  .btn-predict.loading {
+    animation: pulse-gold 1s infinite;
+    pointer-events: none;
+    opacity: 0.7;
+  }
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<div class="bg-overlay"></div>
+
+<!-- Particles -->
+<div class="particles" id="particles"></div>
+
+<!-- Music player -->
+<div class="music-bar" id="musicBar" onclick="toggleMusic()" title="Cliquez pour jouer / pause">
+  <div class="music-icon" id="musicIcon">▶</div>
+  <div class="music-info">
+    <div class="music-title">My Heart Will Go On</div>
+    <div class="music-sub">Céline Dion · 1997</div>
+  </div>
+  <div class="eq paused" id="eq">
+    <span></span><span></span><span></span><span></span>
+  </div>
+</div>
+
+<!-- Audio -->
+<audio id="audio" loop>
+  <!-- Remplace l'URL par ton fichier audio local si disponible -->
+  <source src="titanic.mp3" type="audio/mpeg">
+</audio>
+
+<!-- Main content -->
+<div class="wrapper">
+  <div class="header">
+    <p class="year">15 Avril 1912</p>
+    <h1>R.M.S. <em>Titanic</em></h1>
+    <div class="divider"><span>✦</span></div>
+    <p class="subtitle">Prédiction de Survie</p>
+  </div>
+
+  <div class="card">
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+
+    <!-- Classe -->
+    <div class="field">
+      <label>Classe du billet</label>
+      <div class="class-group">
+        <button class="class-btn active" onclick="selectClass(1, this)">
+          <span class="roman">I</span>
+          <span class="label">Première</span>
+        </button>
+        <button class="class-btn" onclick="selectClass(2, this)">
+          <span class="roman">II</span>
+          <span class="label">Deuxième</span>
+        </button>
+        <button class="class-btn" onclick="selectClass(3, this)">
+          <span class="roman">III</span>
+          <span class="label">Troisième</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Âge -->
+    <div class="field">
+      <label>Votre âge</label>
+      <input type="number" id="age" placeholder="ex : 28" min="1" max="100">
+    </div>
+
+    <!-- Sexe -->
+    <div class="field">
+      <label>Votre sexe</label>
+      <div class="sex-group">
+        <button class="sex-btn active" onclick="selectSex(1, this)">Homme</button>
+        <button class="sex-btn" onclick="selectSex(0, this)">Femme</button>
+      </div>
+    </div>
+
+    <!-- Bouton -->
+    <button class="btn-predict" id="btnPredict" onclick="predict()">
+      Connaître mon destin
+    </button>
+
+    <!-- Résultat -->
+    <div class="result" id="result">
+      <span class="icon" id="resultIcon"></span>
+      <p class="verdict" id="resultVerdict"></p>
+      <p class="detail" id="resultDetail"></p>
+    </div>
+  </div>
+
+  <p class="footer">Modèle KNN · Données historiques du Titanic</p>
+</div>
+
+<script>
+  let selectedClass = 1;
+  let selectedSex = 1;
+  let playing = false;
+
+  function selectClass(val, btn) {
+    selectedClass = val;
+    document.querySelectorAll('.class-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function selectSex(val, btn) {
+    selectedSex = val;
+    document.querySelectorAll('.sex-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function showResult(survived, iconText, verdictText, detailText) {
+    const resultEl = document.getElementById('result');
+    const icon     = document.getElementById('resultIcon');
+    const verdict  = document.getElementById('resultVerdict');
+    const detail   = document.getElementById('resultDetail');
+    resultEl.style.display = 'none';
+    resultEl.className = 'result';
+    icon.textContent    = iconText;
+    verdict.textContent = verdictText;
+    detail.textContent  = detailText;
+    void resultEl.offsetWidth;
+    resultEl.classList.add(survived ? 'survived' : 'perished');
+    resultEl.style.display = 'block';
+  }
+
+  async function predict() {
+    const age = parseFloat(document.getElementById('age').value);
+    if (!age || age < 1 || age > 120) {
+      document.getElementById('age').style.borderColor = 'rgba(220,80,80,0.7)';
+      setTimeout(() => document.getElementById('age').style.borderColor = '', 1500);
+      return;
+    }
+    const btn = document.getElementById('btnPredict');
+    btn.classList.add('loading');
+    btn.textContent = 'Interrogation du destin…';
+    document.getElementById('result').style.display = 'none';
+    try {
+      const res  = await fetch('/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pclass: selectedClass, age: age, sex: selectedSex })
+      });
+      const data = await res.json();
+      if (data.survived === true) {
+        showResult(true, '⚓', 'Vous auriez survécu', 'Le canot de sauvetage vous attendait');
+      } else {
+        showResult(false, '🌊', 'Vous auriez péri', "Les eaux glacées de l'Atlantique Nord");
+      }
+    } catch (e) {
+      showResult(false, '⚠', 'Erreur de connexion', 'Vérifiez que le serveur FastAPI est actif');
+    }
+    btn.classList.remove('loading');
+    btn.textContent = 'Connaître mon destin';
+  }
+
+  function toggleMusic() {
+    const audio = document.getElementById('audio');
+    const icon = document.getElementById('musicIcon');
+    const eq = document.getElementById('eq');
+
+    if (playing) {
+      audio.pause();
+      icon.textContent = '▶';
+      eq.classList.add('paused');
+      playing = false;
+    } else {
+      audio.play().catch(() => {});
+      icon.textContent = '⏸';
+      eq.classList.remove('paused');
+      playing = true;
+    }
+  }
+
+  // Generate particles
+  const container = document.getElementById('particles');
+  for (let i = 0; i < 30; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    p.style.cssText = `
+      left: ${Math.random() * 100}%;
+      --dur: ${6 + Math.random() * 8}s;
+      --delay: ${Math.random() * 10}s;
+      --drift: ${(Math.random() - 0.5) * 60}px;
+      width: ${1 + Math.random() * 2}px;
+      height: ${1 + Math.random() * 2}px;
+    `;
+    container.appendChild(p);
+  }
+</script>
+</body>
+</html>
